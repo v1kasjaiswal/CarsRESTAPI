@@ -1,14 +1,14 @@
 import mongoose from "mongoose";
-import essentialsCredentials from "../env.js";
+import essentialCredentials from "../env.js";
 
 const connectDB = async () => {
-    await mongoose.connect(essentialsCredentials.DATABASE_URI)
-    .then(()=> {
-        console.log("Database Connected")
-    })
-    .catch((err) => {
-        console.log(err)
-    })
+    try {
+        await mongoose.connect(essentialCredentials.DATABASE_URI);
+        console.log("Database Connected");
+    } catch (err) {
+        console.error("Database Connection Failed:", err.message);
+        process.exit(1);
+    }
 };
 
 export default connectDB;

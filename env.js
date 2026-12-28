@@ -1,23 +1,18 @@
-import { z }  from "zod";
-
-const dbUriSchema = z.string();
-const portSchema = z.coerce.number().int().default(3000);
+import { z } from "zod";
 
 const schema = z.object({
-    PORT: z.coerce.number().default(3000),
-    DATABASE_URI: z.string()
-})
+    PORT: z.coerce.number().int().min(1).max(65535).default(3000),
+    DATABASE_URI: z.string().trim().min(1, "DATABASE_URI is required"),
+});
 
-let essentialCredentials = {};
+const parsed = schema.safeParse({
+    PORT: process.env.PORT,
+    DATABASE_URI: process.env.DATABASE_URI,
+});
 
-try {
-    essentialCredentials = schema.parse({
-        PORT: process.env.PORT,
-        DATABASE_URI: process.env.DATABASE_URI
-    })
-}
-catch (err) {
-    console.log(`Error: ${err}`)
+if (!parsed.success) {
+    console.error("Invalid environment variables:", parsed.error.flatten().fieldErrors);
+    process.exit(1);
 }
 
-export default essentialCredentials;
+export default parsed.data;

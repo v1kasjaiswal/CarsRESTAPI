@@ -1,41 +1,61 @@
 import carSchema from "../schema/cars.schema.js";
 import mongoose from "mongoose";
 
-const carsDB = mongoose.connection.useDb("carswishlist")
-
+const carsDB = mongoose.connection.useDb("carswishlist");
 const carsCollection = carsDB.model("car", carSchema);
+
+const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 export const fetchAllCarModels = async () => await carsCollection.find();
 
 export const addNewCarModel = async (newCar) => await carsCollection.create(newCar);
 
-export const fetchRequestedCar = async (requestedCarModel) => await carsCollection.findOne({ 
-    carModel: { $regex: new RegExp(`^${requestedCarModel}$`, "i") }
-    //* "i" in regex is used to remove case-sensitivity
-});
+export const fetchRequestedCar = async (requestedCarModel) =>
+    await carsCollection.findOne({
+        carModel: { $regex: new RegExp(`^${escapeRegex(requestedCarModel)}$`, "i") },
+    });
 
-// export const fetchCarModelsByBrand = async (brandName) => await carsCollection.find({ carBrand: { $regex: new RegExp(`^${brandName}$`, "i") } })
-export const fetchCarModelsByBrand = async (brandName) => await carsCollection.find({ carBrand: { $regex: brandName, $options: "i" } })
+export const fetchCarModelsByBrand = async (brandName) =>
+    await carsCollection.find({
+        carBrand: { $regex: escapeRegex(brandName), $options: "i" },
+    });
 
-export const updateRequestedCarModel = async (requestedCarModel, carUpdates) => await carsCollection.findByIdAndUpdate(requestedCarModel._id, {
-$set : {
-    carBrand: carUpdates.carBrand,
-    carYear: carUpdates.carYear,
-    carFuel: carUpdates.carFuel,
-    isElectric: carUpdates.isElectric,
-    carHP: carUpdates.carHP,
-    carEngine: carUpdates.carEngine
-},
-    $push: { carFeatures: { $each: carUpdates.carFeatures } },
-}, { new: true })
+export const updateRequestedCarModel = async (carId, carUpdates) =>
+    await carsCollection.findByIdAndUpdate(
+        carId,
+        {
+            $set: {
+                carBrand: carUpdates.carBrand,
+                carYear: carUpdates.carYear,
+                carFeatures: carUpdates.carFeatures,
+                carFuel: carUpdates.carFuel,
+                isElectric: carUpdates.isElectric,
+                carHP: carUpdates.carHP,
+                carEngine: carUpdates.carEngine,
+            },
+        },
+        { new: true, runValidators: true }
+    );
 
-export const patchUpdateRequestedCarModel = async (requestedCarModel, carPatches) =>  await carsCollection.findByIdAndUpdate(requestedCarModel._id, {
-    //! Not Required to use $set because of Mongoose
-    carFuel: carPatches.carFuel,
-    carHP: carPatches.carHP,
-    $push: { carFeatures : { $each : carPatches.moreCarFeatures } }  
-}, { new: true })
+export const patchUpdateRequestedCarModel = async (carId, carPatches) => {
+    const { moreCarFeatures, ...fieldsToSet } = carPatches;
+    const updateQuery = {};
 
-export const deleteRequestedCarModel = async(requestedCarModel) => await carsCollection.findByIdAndDelete(requestedCarModel._id)
+    if (Object.keys(fieldsToSet).length > 0) {
+        updateQuery.$set = fieldsToSet;
+    }
+
+    if (moreCarFeatures && moreCarFeatures.length > 0) {
+        updateQuery.$push = { carFeatures: { $each: moreCarFeatures } };
+    }
+
+    return await carsCollection.findByIdAndUpdate(carId, updateQuery, {
+        new: true,
+        runValidators: true,
+    });
+};
+
+export const deleteRequestedCarModel = async (carId) =>
+    await carsCollection.findByIdAndDelete(carId);
 
 export default carsCollection;
